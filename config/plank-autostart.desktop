@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Plank Dock
-Comment=Start the Plank dock when the desktop session begins
+Comment=macOS Style Floating Dock
 Exec=plank
-OnlyShowIn=XFCE;
+Icon=plank
 Terminal=false
+Categories=Utility;
 X-GNOME-Autostart-enabled=true
