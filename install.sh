@@ -5,6 +5,9 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP_DIR="/tmp/macos-xfce-build"
 NEW_USER="adrian"
 NEW_USER_FULLNAME="Adrian"
+FORCE_FULL=false
+
+[ "${1:-}" = "--full" ] && FORCE_FULL=true
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
@@ -13,39 +16,63 @@ else
 fi
 
 echo "=================================================="
-echo "  Installing macOS Fresh for XFCE4 (Tablet Ready) "
+echo "  macOS Fresh XFCE4 (Smart Incremental Installer) "
 echo "=================================================="
 
-echo "[1/7] Memasang paket dependensi & plugin panel..."
-$SUDO apt-get update -y
-$SUDO apt-get install -y --no-install-recommends \
-    git curl wget unzip ca-certificates dbus-x11 sudo \
-    xfce4-panel xfce4-whiskermenu-plugin xfce4-genmon-plugin \
-    plank gtk2-engines-murrine sassc fonts-inter librsvg2-common
+# [1/7] Cek & pasang paket hanya jika belum terinstal
+NEED_PKG=false
+for pkg in xfce4-panel xfce4-whiskermenu-plugin xfce4-genmon-plugin plank fonts-inter; do
+    dpkg -s "$pkg" >/dev/null 2>&1 || NEED_PKG=true
+done
+
+if [ "$FORCE_FULL" = true ] || [ "$NEED_PKG" = true ]; then
+    echo "[1/7] Memasang paket dependensi & plugin panel..."
+    $SUDO apt-get update -y
+    $SUDO apt-get install -y --no-install-recommends \
+        git curl wget unzip ca-certificates dbus-x11 sudo \
+        xfce4-panel xfce4-whiskermenu-plugin xfce4-genmon-plugin \
+        plank gtk2-engines-murrine sassc fonts-inter librsvg2-common
+else
+    echo "[1/7] Paket dependensi sudah terpasang (lewati)."
+fi
 
 mkdir -p "$HOME/.themes" "$HOME/.icons" "$HOME/.config/gtk-3.0" \
          "$HOME/.config/autostart" "$HOME/.config/menus" \
          "$HOME/.local/share/plank/themes" "$HOME/Pictures/Wallpapers"
-$SUDO mkdir -p /usr/local/share/icons/macos-battery
-rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR"
 
-echo "[2/7] Mengunduh WhiteSur GTK, Icons, & Cursors..."
-git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git "$TMP_DIR/gtk"
-git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git "$TMP_DIR/icons"
-git clone --depth=1 https://github.com/vinceliuice/WhiteSur-cursors.git "$TMP_DIR/cursors"
+# [2/7] & [3/7] Unduh & pasang WhiteSur hanya jika belum ada (atau jika memakai --full)
+if [ "$FORCE_FULL" = true ] || \
+   [ ! -d "$HOME/.themes/WhiteSur-Dark-blue" ] || \
+   [ ! -d "$HOME/.icons/WhiteSur-dark" ] || \
+   [ ! -d "$HOME/.icons/WhiteSur-cursors" ] || \
+   [ ! -d "$HOME/.local/share/plank/themes/macOS-Fresh" ]; then
+    rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR"
+    echo "[2/7] Mengunduh WhiteSur GTK, Icons, & Cursors..."
+    git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git "$TMP_DIR/gtk"
+    git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git "$TMP_DIR/icons"
+    git clone --depth=1 https://github.com/vinceliuice/WhiteSur-cursors.git "$TMP_DIR/cursors"
 
-echo "[3/7] Memasang tema, ikon, kursor, & tema Plank..."
-bash "$TMP_DIR/gtk/install.sh" -d "$HOME/.themes" -c Dark -t blue
-bash "$TMP_DIR/icons/install.sh" -d "$HOME/.icons"
+    echo "[3/7] Memasang tema, ikon, kursor, & tema Plank..."
+    bash "$TMP_DIR/gtk/install.sh" -d "$HOME/.themes" -c Dark -t blue
+    bash "$TMP_DIR/icons/install.sh" -d "$HOME/.icons"
 
-rm -rf "$HOME/.icons/WhiteSur-cursors"
-cp -r "$TMP_DIR/cursors/dist" "$HOME/.icons/WhiteSur-cursors"
+    rm -rf "$HOME/.icons/WhiteSur-cursors"
+    cp -r "$TMP_DIR/cursors/dist" "$HOME/.icons/WhiteSur-cursors"
 
-rm -rf "$HOME/.local/share/plank/themes/macOS-Fresh"
-cp -r "$TMP_DIR/gtk/other/plank/theme-Dark" "$HOME/.local/share/plank/themes/macOS-Fresh"
+    rm -rf "$HOME/.local/share/plank/themes/macOS-Fresh"
+    cp -r "$TMP_DIR/gtk/other/plank/theme-Dark" "$HOME/.local/share/plank/themes/macOS-Fresh"
+    rm -rf "$TMP_DIR"
+else
+    echo "[2/7] Tema & ikon WhiteSur sudah terpasang (lewati unduhan ulang)."
+    echo "[3/7] Aset tema lokal sudah siap (lewati)."
+fi
 
-echo "[4/7] Membuat ikon SVG baterai tablet & script monitor..."
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-100.svg >/dev/null
+# [4/7] Pasang ikon SVG baterai & script monitor jika belum ada (atau mode --full)
+if [ "$FORCE_FULL" = true ] || [ ! -x /usr/local/bin/tablet-battery.sh ]; then
+    echo "[4/7] Memasang ikon SVG baterai tablet & script monitor..."
+    $SUDO mkdir -p /usr/local/share/icons/macos-battery
+
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-100.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#f5f5f7" stroke-width="1.4"/>
   <rect x="3" y="4" width="15" height="6" rx="1.2" fill="#34c759"/>
@@ -53,7 +80,7 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-100.svg >/dev/
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-80.svg >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-80.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#f5f5f7" stroke-width="1.4"/>
   <rect x="3" y="4" width="12" height="6" rx="1.2" fill="#f5f5f7"/>
@@ -61,7 +88,7 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-80.svg >/dev/n
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-60.svg >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-60.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#f5f5f7" stroke-width="1.4"/>
   <rect x="3" y="4" width="9" height="6" rx="1.2" fill="#f5f5f7"/>
@@ -69,7 +96,7 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-60.svg >/dev/n
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-40.svg >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-40.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#f5f5f7" stroke-width="1.4"/>
   <rect x="3" y="4" width="6" height="6" rx="1.2" fill="#ff9f0a"/>
@@ -77,7 +104,7 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-40.svg >/dev/n
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-20.svg >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-20.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#ff3b30" stroke-width="1.4"/>
   <rect x="3" y="4" width="3.5" height="6" rx="1" fill="#ff3b30"/>
@@ -85,7 +112,7 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-20.svg >/dev/n
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-charging.svg >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-charging.svg >/dev/null
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="14" viewBox="0 0 24 14">
   <rect x="1" y="2" width="19" height="10" rx="2.5" fill="none" stroke="#34c759" stroke-width="1.4"/>
   <rect x="3" y="4" width="15" height="6" rx="1.2" fill="#34c759" fill-opacity="0.45"/>
@@ -94,25 +121,22 @@ cat << 'EOF' | $SUDO tee /usr/local/share/icons/macos-battery/bat-charging.svg >
 </svg>
 EOF
 
-cat << 'EOF' | $SUDO tee /usr/local/bin/tablet-battery.sh >/dev/null
+    cat << 'EOF' | $SUDO tee /usr/local/bin/tablet-battery.sh >/dev/null
 #!/usr/bin/env bash
 ICON_DIR="/usr/local/share/icons/macos-battery"
 CAP=""
 STAT=""
 
-# 1. Baca dari bridge file Termux Android (paling akurat di PRoot)
 if [ -r "/data/data/com.termux/files/usr/tmp/tablet_battery.txt" ]; then
     CAP=$(awk -F= '/^CAP=/{print $2}' /data/data/com.termux/files/usr/tmp/tablet_battery.txt 2>/dev/null)
     STAT=$(awk -F= '/^STAT=/{print $2}' /data/data/com.termux/files/usr/tmp/tablet_battery.txt 2>/dev/null)
 fi
 
-# 2. Fallback ke sysfs kernel jika diizinkan
 if [ -z "$CAP" ] && [ -r "/sys/class/power_supply/battery/capacity" ]; then
     CAP=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)
     STAT=$(cat /sys/class/power_supply/battery/status 2>/dev/null)
 fi
 
-# 3. Fallback ke Termux:API jika terpasang
 if [ -z "$CAP" ] && [ -x "/data/data/com.termux/files/usr/bin/termux-battery-status" ]; then
     JSON=$(timeout 1 /data/data/com.termux/files/usr/bin/termux-battery-status 2>/dev/null || true)
     CAP=$(echo "$JSON" | grep -oE '"percentage":[[:space:]]*[0-9]+' | grep -oE '[0-9]+')
@@ -148,12 +172,18 @@ fi
 echo "<img>${ICON}</img>"
 echo "<tool>${LABEL}: ${CAP}%</tool>"
 EOF
-$SUDO chmod +x /usr/local/bin/tablet-battery.sh
+    $SUDO chmod +x /usr/local/bin/tablet-battery.sh
+else
+    echo "[4/7] Ikon & monitor baterai sudah terpasang (lewati)."
+fi
 
-echo "[5/7] Mengunduh wallpaper & menerapkan CSS, Menu Tools, dan Dock..."
+# [5/7] Perbarui konfigurasi CSS, Menu Tools, & Autostart Dock
+echo "[5/7] Menerapkan pembaruan CSS, Menu Tools, & Autostart..."
 WALLPAPER_PATH="$HOME/Pictures/Wallpapers/macos-sequoia.jpg"
-curl -fsSL "https://raw.githubusercontent.com/vinceliuice/WhiteSur-wallpapers/main/1080p/Sequoia-Dark.jpg" \
-    -o "$WALLPAPER_PATH" || true
+if [ "$FORCE_FULL" = true ] || [ ! -s "$WALLPAPER_PATH" ]; then
+    curl -fsSL "https://raw.githubusercontent.com/vinceliuice/WhiteSur-wallpapers/main/1080p/Sequoia-Dark.jpg" \
+        -o "$WALLPAPER_PATH" 2>/dev/null || true
+fi
 
 cat << 'EOF' > "$HOME/.config/gtk-3.0/gtk.css"
 .xfce4-panel {
@@ -218,7 +248,8 @@ run_xfconf() {
     fi
 }
 
-echo "[6/7] Mengonfigurasi Top Panel (Applications, Tools, Battery, Jam Tengah)..."
+# [6/7] Terapkan pembaruan tata letak panel & tema XFCE4
+echo "[6/7] Memperbarui tata letak Top Panel & tema XFCE4..."
 APPLE_ICON=$(find "$HOME/.icons/WhiteSur" -name "start-here.svg" -o -name "distributor-logo.svg" 2>/dev/null | head -n 1)
 [ -z "$APPLE_ICON" ] && APPLE_ICON="start-here"
 
@@ -232,6 +263,12 @@ run_xfconf -c xfwm4 -p /general/title_font --create -t string -s "Inter Semi-Bol
 run_xfconf -c xfwm4 -p /general/button_layout --create -t string -s "CMH|"
 run_xfconf -c xfwm4 -p /general/use_compositing --create -t bool -s true
 
+# Matikan panel terlebih dahulu agar cache memori tidak menimpa posisi jam tengah
+if [ -n "$DISPLAY" ]; then
+    xfce4-panel -q 2>/dev/null || true
+    sleep 1
+fi
+
 run_xfconf -c xfce4-panel -p /panels -r -R 2>/dev/null || true
 run_xfconf -c xfce4-panel -p /plugins -r -R 2>/dev/null || true
 
@@ -243,14 +280,12 @@ run_xfconf -c xfce4-panel -p /panels/panel-1/length --create -t uint -s 100
 run_xfconf -c xfce4-panel -p /panels/panel-1/plugin-ids --create -a \
     -t int -s 1 -t int -s 2 -t int -s 3 -t int -s 4 -t int -s 5 -t int -s 6 -t int -s 7
 
-# Plugin 1: Logo Apple + Tulisan "Applications" di pojok kiri
 run_xfconf -c xfce4-panel -p /plugins/plugin-1 --create -t string -s "whiskermenu"
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/button-icon --create -t string -s "$APPLE_ICON"
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/button-title --create -t string -s "Applications"
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/show-button-title --create -t bool -s true
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/show-button-icon --create -t bool -s true
 
-# Plugin 2: Menu "Tools" di sebelah Applications
 run_xfconf -c xfce4-panel -p /plugins/plugin-2 --create -t string -s "applicationsmenu"
 run_xfconf -c xfce4-panel -p /plugins/plugin-2/button-title --create -t string -s "Tools"
 run_xfconf -c xfce4-panel -p /plugins/plugin-2/show-button-title --create -t bool -s true
@@ -258,32 +293,27 @@ run_xfconf -c xfce4-panel -p /plugins/plugin-2/show-button-icon --create -t bool
 run_xfconf -c xfce4-panel -p /plugins/plugin-2/custom-menu --create -t bool -s true
 run_xfconf -c xfce4-panel -p /plugins/plugin-2/custom-menu-file --create -t string -s "$HOME/.config/menus/macos-tools.menu"
 
-# Plugin 3: Ikon Baterai Tablet di pojok kiri (tooltip persentase saat hover)
 run_xfconf -c xfce4-panel -p /plugins/plugin-3 --create -t string -s "genmon"
 run_xfconf -c xfce4-panel -p /plugins/plugin-3/Command --create -t string -s "/usr/local/bin/tablet-battery.sh"
 run_xfconf -c xfce4-panel -p /plugins/plugin-3/UseLabel --create -t bool -s false
 run_xfconf -c xfce4-panel -p /plugins/plugin-3/UpdatePeriod --create -t int -s 15000
 
-# Plugin 4: Spacer Kiri (mendorong jam ke tengah)
 run_xfconf -c xfce4-panel -p /plugins/plugin-4 --create -t string -s "separator"
 run_xfconf -c xfce4-panel -p /plugins/plugin-4/expand --create -t bool -s true
 run_xfconf -c xfce4-panel -p /plugins/plugin-4/style --create -t uint -s 0
 
-# Plugin 5: Tulisan Hari & Jam tepat di tengah
 run_xfconf -c xfce4-panel -p /plugins/plugin-5 --create -t string -s "clock"
 run_xfconf -c xfce4-panel -p /plugins/plugin-5/digital-layout --create -t uint -s 3
 run_xfconf -c xfce4-panel -p /plugins/plugin-5/digital-time-format --create -t string -s "%A, %d %b  %H:%M"
 
-# Plugin 6: Spacer Kanan (menjaga jam tetap simetris di tengah)
 run_xfconf -c xfce4-panel -p /plugins/plugin-6 --create -t string -s "separator"
 run_xfconf -c xfce4-panel -p /plugins/plugin-6/expand --create -t bool -s true
 run_xfconf -c xfce4-panel -p /plugins/plugin-6/style --create -t uint -s 0
 
-# Plugin 7: System Tray di pojok kanan
 run_xfconf -c xfce4-panel -p /plugins/plugin-7 --create -t string -s "systray"
 run_xfconf -c xfce4-panel -p /plugins/plugin-7/square-icons --create -t bool -s true
 
-if [ -f "$WALLPAPER_PATH" ]; then
+if [ -s "$WALLPAPER_PATH" ]; then
     WALL_PROPS=$(run_xfconf -c xfce4-desktop -l 2>/dev/null | grep "last-image" || true)
     if [ -n "$WALL_PROPS" ]; then
         for prop in $WALL_PROPS; do
@@ -309,12 +339,37 @@ if command -v gsettings >/dev/null 2>&1; then
     run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ hide-mode 'intellihide' 2>/dev/null || true
 fi
 
-echo "[7/7] Membuat akun pribadi ($NEW_USER) agar tidak memakai profile root..."
+# [7/7] Pasang perintah pintasan global 'update-macos' & sinkronkan akun adrian
+echo "[7/7] Mendaftarkan perintah cepat 'update-macos'..."
+if [ "$FORCE_FULL" = true ] || [ ! -x /usr/local/bin/update-macos ]; then
+    cat << 'EOF' | $SUDO tee /usr/local/bin/update-macos >/dev/null
+#!/usr/bin/env bash
+set -e
+REPO_URL="https://github.com/x3no0/mcos-xfce-fresh.git"
+TARGET_DIR="$HOME/mcos-xfce-fresh"
+
+echo "Mengambil pembaruan terbaru dari GitHub..."
+if [ -d "$TARGET_DIR/.git" ]; then
+    cd "$TARGET_DIR"
+    git fetch origin
+    git reset --hard origin/main
+else
+    rm -rf "$TARGET_DIR"
+    git clone "$REPO_URL" "$TARGET_DIR"
+    cd "$TARGET_DIR"
+fi
+
+chmod +x install.sh
+bash ./install.sh "$@"
+EOF
+    $SUDO chmod +x /usr/local/bin/update-macos
+fi
+
 if [ "$(id -u)" -eq 0 ] && [ -n "$NEW_USER" ]; then
     if ! id -u "$NEW_USER" >/dev/null 2>&1; then
         useradd -m -s /bin/bash -G sudo "$NEW_USER"
         chfn -f "$NEW_USER_FULLNAME" "$NEW_USER" 2>/dev/null || true
-        echo "Atur password untuk akun $NEW_USER (sudo akan memerlukannya):"
+        echo "Atur password untuk akun $NEW_USER:"
         passwd "$NEW_USER"
     fi
 
@@ -328,20 +383,17 @@ if [ "$(id -u)" -eq 0 ] && [ -n "$NEW_USER" ]; then
     cp -rf "$HOME/.local/share/plank" "/home/$NEW_USER/.local/share/"
     cp -rf "$HOME/Pictures/Wallpapers" "/home/$NEW_USER/Pictures/"
 
-    # Perbarui path ikon & menu di konfigurasi user baru agar mengarah ke /home/adrian
     find "/home/$NEW_USER/.config/xfce4" -type f -exec sed -i "s|/root|/home/$NEW_USER|g" {} + 2>/dev/null || true
     chown -R "$NEW_USER:$NEW_USER" "/home/$NEW_USER"
 fi
 
-rm -rf "$TMP_DIR"
-
 if [ -n "$DISPLAY" ]; then
-    xfce4-panel -r >/dev/null 2>&1 || true
+    nohup xfce4-panel >/dev/null 2>&1 &
     pkill -x plank 2>/dev/null || true
     nohup plank >/dev/null 2>&1 &
 fi
 
 echo "=================================================="
-echo "  SUKSES! Setup Selesai.                          "
-echo "  Login user baru: proot-distro login debian --user $NEW_USER"
+echo "  SUKSES! Pembaruan diterapkan tanpa ulang awal.  "
+echo "  Selanjutnya cukup ketik: update-macos           "
 echo "=================================================="
