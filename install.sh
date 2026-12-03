@@ -144,9 +144,15 @@ run_xfconf -c xfce4-panel -p /plugins/plugin-1 --create -t string -s "whiskermen
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/button-icon --create -t string -s "start-here"
 run_xfconf -c xfce4-panel -p /plugins/plugin-1/show-button-title --create -t bool -s false
 
-run_xfconf -c xfce4-panel -p /plugins/plugin-2 --create -t string -s "appmenu"
-run_xfconf -c xfce4-panel -p /plugins/plugin-2/compact-mode --create -t bool -s false
-run_xfconf -c xfce4-panel -p /plugins/plugin-2/bold-application-name --create -t bool -s true
+# Plugin 2: Global Menu (otomatis fallback ke Window Menu jika appmenu tidak tersedia)
+if ls /usr/lib/*/xfce4/panel/plugins/libappmenu.so /usr/lib/xfce4/panel/plugins/libappmenu.so >/dev/null 2>&1; then
+    run_xfconf -c xfce4-panel -p /plugins/plugin-2 --create -t string -s "appmenu"
+    run_xfconf -c xfce4-panel -p /plugins/plugin-2/compact-mode --create -t bool -s false
+    run_xfconf -c xfce4-panel -p /plugins/plugin-2/bold-application-name --create -t bool -s true
+else
+    run_xfconf -c xfce4-panel -p /plugins/plugin-2 --create -t string -s "windowmenu"
+    run_xfconf -c xfce4-panel -p /plugins/plugin-2/style --create -t uint -s 1
+fi
 
 run_xfconf -c xfce4-panel -p /plugins/plugin-3 --create -t string -s "separator"
 run_xfconf -c xfce4-panel -p /plugins/plugin-3/expand --create -t bool -s true
