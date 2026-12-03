@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Plank Dock
+Comment=Start the Plank dock when the desktop session begins
+Exec=plank
+OnlyShowIn=XFCE;
+Terminal=false
+X-GNOME-Autostart-enabled=true

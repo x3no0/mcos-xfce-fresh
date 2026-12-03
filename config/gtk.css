@@ -1,0 +1,35 @@
+/* macOS Sequoia Frosted Glass Panel Styling */
+.xfce4-panel {
+background-color: rgba(26, 26, 32, 0.74);
+border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+color: #f5f5f7;
+font-weight: 500;
+}
+
+.xfce4-panel button,
+.-vala-panel-appmenu-core > menuitem {
+border-radius: 6px;
+padding: 2px 8px;
+color: #f5f5f7;
+transition: all 120ms ease;
+}
+
+.xfce4-panel button:hover,
+.-vala-panel-appmenu-core > menuitem:hover {
+background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Tebalkan nama aplikasi aktif di Global Menu */
+.-vala-panel-appmenu-core > menuitem:first-child {
+font-weight: 700;
+}
+
+/* Menu Dropdown & Whisker Menu Rounded Corners */
+#whiskermenu-window,
+menu,
+.menu,
+popover {
+border-radius: 12px;
+border: 1px solid rgba(255, 255, 255, 0.14);
+background-color: rgba(30, 30, 35, 0.94);
+}
