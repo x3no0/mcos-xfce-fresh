@@ -38,7 +38,11 @@ git clone --depth=1 https://github.com/vinceliuice/WhiteSur-cursors.git "$TMP_DI
 echo "[3/6] Memasang tema, ikon, kursor, & tema Plank..."
 bash "$TMP_DIR/gtk/install.sh" -d "$HOME/.themes" -c Dark -t blue
 bash "$TMP_DIR/icons/install.sh" -d "$HOME/.icons"
+
+rm -rf "$HOME/.icons/WhiteSur-cursors"
 cp -r "$TMP_DIR/cursors/dist" "$HOME/.icons/WhiteSur-cursors"
+
+rm -rf "$HOME/.local/share/plank/themes/macOS-Fresh"
 cp -r "$TMP_DIR/gtk/other/plank/theme-Dark" "$HOME/.local/share/plank/themes/macOS-Fresh"
 
 echo "[4/6] Mengunduh wallpaper macOS Sequoia..."
@@ -47,8 +51,56 @@ curl -fsSL "https://raw.githubusercontent.com/vinceliuice/WhiteSur-wallpapers/ma
     -o "$WALLPAPER_PATH" || true
 
 echo "[5/6] Menerapkan konfigurasi CSS, Dock, & Global Menu..."
-cp "$REPO_DIR/config/gtk.css" "$HOME/.config/gtk-3.0/gtk.css"
-cp "$REPO_DIR/config/plank-autostart.desktop" "$HOME/.config/autostart/plank.desktop"
+if [ -f "$REPO_DIR/config/gtk.css" ]; then
+    cp "$REPO_DIR/config/gtk.css" "$HOME/.config/gtk-3.0/gtk.css"
+else
+    cat << 'EOF' > "$HOME/.config/gtk-3.0/gtk.css"
+.xfce4-panel {
+    background-color: rgba(24, 24, 28, 0.76);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f5f5f7;
+    font-weight: 500;
+}
+.xfce4-panel button,
+.-vala-panel-appmenu-core > menuitem {
+    border-radius: 6px;
+    padding: 2px 8px;
+    color: #f5f5f7;
+    transition: all 120ms ease;
+}
+.xfce4-panel button:hover,
+.-vala-panel-appmenu-core > menuitem:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+.-vala-panel-appmenu-core > menuitem:first-child {
+    font-weight: 700;
+}
+#whiskermenu-window,
+menu,
+.menu,
+popover {
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(30, 30, 35, 0.94);
+}
+EOF
+fi
+
+if [ -f "$REPO_DIR/config/plank-autostart.desktop" ]; then
+    cp "$REPO_DIR/config/plank-autostart.desktop" "$HOME/.config/autostart/plank.desktop"
+else
+    cat << 'EOF' > "$HOME/.config/autostart/plank.desktop"
+[Desktop Entry]
+Type=Application
+Name=Plank Dock
+Comment=macOS Style Floating Dock
+Exec=plank
+Icon=plank
+Terminal=false
+Categories=Utility;
+X-GNOME-Autostart-enabled=true
+EOF
+fi
 
 for file in "$HOME/.xprofile" "$HOME/.bashrc" "$HOME/.profile"; do
     [ -f "$file" ] || touch "$file"
@@ -108,23 +160,39 @@ run_xfconf -c xfce4-panel -p /plugins/plugin-5/digital-layout --create -t uint -
 run_xfconf -c xfce4-panel -p /plugins/plugin-5/digital-time-format --create -t string -s "%a %b %e  %H:%M"
 
 if [ -f "$WALLPAPER_PATH" ]; then
-    for prop in $(run_xfconf -c xfce4-desktop -l | grep "last-image"); do
-        run_xfconf -c xfce4-desktop -p "$prop" -s "$WALLPAPER_PATH"
-    done
+    WALL_PROPS=$(run_xfconf -c xfce4-desktop -l 2>/dev/null | grep "last-image" || true)
+    if [ -n "$WALL_PROPS" ]; then
+        for prop in $WALL_PROPS; do
+            run_xfconf -c xfce4-desktop -p "$prop" -s "$WALLPAPER_PATH"
+        done
+    else
+        run_xfconf -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image --create -t string -s "$WALLPAPER_PATH"
+    fi
 fi
 
 if command -v gsettings >/dev/null 2>&1; then
-    dbus-launch gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ theme 'macOS-Fresh' 2>/dev/null || true
-    dbus-launch gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ icon-size 44 2>/dev/null || true
-    dbus-launch gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-enabled true 2>/dev/null || true
-    dbus-launch gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-percent 135 2>/dev/null || true
-    dbus-launch gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ hide-mode 'intellihide' 2>/dev/null || true
+    run_gsettings() {
+        if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+            dbus-run-session -- gsettings "$@"
+        else
+            gsettings "$@"
+        fi
+    }
+    run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ theme 'macOS-Fresh' 2>/dev/null || true
+    run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ icon-size 44 2>/dev/null || true
+    run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-enabled true 2>/dev/null || true
+    run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-percent 135 2>/dev/null || true
+    run_gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ hide-mode 'intellihide' 2>/dev/null || true
 fi
 
 rm -rf "$TMP_DIR"
 export GTK_MODULES="appmenu-gtk-module"
-xfce4-panel -r >/dev/null 2>&1 || true
-nohup plank >/dev/null 2>&1 &
+
+if [ -n "$DISPLAY" ]; then
+    xfce4-panel -r >/dev/null 2>&1 || true
+    pkill -x plank 2>/dev/null || true
+    nohup plank >/dev/null 2>&1 &
+fi
 
 echo "=================================================="
 echo "  SUKSES! Instalasi macOS Fresh XFCE4 Selesai.    "
